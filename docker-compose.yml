@@ -2,25 +2,18 @@ services:
   mongo1:
     image: mongo:latest
     command: ["mongod", "--replSet", "rs0", "--keyFile", "/keys/mongo.key", "--bind_ip_all"]
+    ports:
+      - "27017:27017"
     volumes:
       - mongo1_data:/data/db
       - keys:/keys:ro
-    depends_on:
-      mongo-keygen:
-        condition: service_completed_successfully
-    healthcheck:
-      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
-      interval: 5s
-      timeout: 5s
-      retries: 20
-      start_period: 10s
 
   mongo2:
     image: mongo:latest
     command: ["mongod", "--replSet", "rs0", "--keyFile", "/keys/mongo.key", "--bind_ip_all"]
     volumes:
       - mongo2_data:/data/db
-      - ./mongo.key:/keys/mongo.key:ro
+      - keys:/keys:ro
 
   mongo3:
     image: mongo:latest
@@ -28,24 +21,6 @@ services:
     volumes:
       - mongo3_data:/data/db
       - keys:/keys:ro
-
-  # Initialise le jeu de répliques une seule fois, puis crée l'utilisateur de l'application
-  mongo-init:
-    image: mongo:8.0
-    entrypoint: ["sh", "/scripts/init-replica.sh"]
-    environment:
-      MONGO_ROOT_USER: ${MONGO_ROOT_USER}
-      MONGO_ROOT_PASSWORD: ${MONGO_ROOT_PASSWORD}
-      MONGO_APP_USER: ${MONGO_APP_USER}
-      MONGO_APP_PASSWORD: ${MONGO_APP_PASSWORD}
-      MONGO_DB: ${MONGO_DB}
-    volumes:
-      - ./scripts/init-replica.sh:/scripts/init-replica.sh:ro
-    depends_on:
-      mongo1: { condition: service_healthy }
-      mongo2: { condition: service_healthy }
-      mongo3: { condition: service_healthy }
-    restart: "no"
 
   redis:
     image: redis:latest
