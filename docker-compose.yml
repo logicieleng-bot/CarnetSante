@@ -1,26 +1,47 @@
 services:
+  # service au début pour créer la clé si absente
+  mongo-key-init:
+    image: alpine:latest
+    volumes:
+      - mongo_keys:/keys
+    command: >
+      sh -c "if [ ! -f /keys/mongo.key ]; then
+        head -c 756 /dev/urandom | base64 > /keys/mongo.key &&
+        chmod 400 /keys/mongo.key &&
+        chown 999:999 /keys/mongo.key;
+      fi"
+
   mongo1:
     image: mongo:latest
+    depends_on:
+      mongo-key-init:
+        condition: service_completed_successfully
     command: ["mongod", "--replSet", "rs0", "--keyFile", "/keys/mongo.key", "--bind_ip_all"]
     ports:
       - "27017:27017"
     volumes:
       - mongo1_data:/data/db
-      - keys:/keys:ro
+      - mongo_keys:/keys:ro
 
   mongo2:
     image: mongo:latest
+    depends_on:
+      mongo-key-init:
+        condition: service_completed_successfully
     command: ["mongod", "--replSet", "rs0", "--keyFile", "/keys/mongo.key", "--bind_ip_all"]
     volumes:
       - mongo2_data:/data/db
-      - keys:/keys:ro
+      - mongo_keys:/keys:ro
 
   mongo3:
     image: mongo:latest
+    depends_on:
+      mongo-key-init:
+        condition: service_completed_successfully
     command: ["mongod", "--replSet", "rs0", "--keyFile", "/keys/mongo.key", "--bind_ip_all"]
     volumes:
       - mongo3_data:/data/db
-      - keys:/keys:ro
+      - mongo_keys:/keys:ro
 
   redis:
     image: redis:latest
@@ -49,6 +70,4 @@ volumes:
   mongo2_data:
   mongo3_data:
   redis_data:
-  keys:
-    external: true
-    name: carnetsante_keys
+  mongo_keys:
